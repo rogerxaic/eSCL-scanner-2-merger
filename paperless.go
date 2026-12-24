@@ -20,7 +20,7 @@ func SetupPaperless() {
 		}
 		username, password := paperlessCredentials(instance.Host)
 		if username == "" || password == "" {
-			log.Printf("warning: no credentials configured for paperless instance %s (set them in the settings view, or via PAPERLESS_%s_TOKEN, PAPERLESS_%s_USERNAME/PASSWORD or PAPERLESS_USERNAME/PASSWORD)", instance.Host, instanceEnvKey(instance.Host), instanceEnvKey(instance.Host))
+			log.Printf("warning: no credentials configured for paperless instance %s (set them in the settings view, or via PAPERLESS_%s_TOKEN, PAPERLESS_%s_USERNAME/PASSWORD or PAPERLESS_HOST with PAPERLESS_USERNAME/PASSWORD)", instance.Host, instanceEnvKey(instance.Host), instanceEnvKey(instance.Host))
 		}
 	}
 }
@@ -44,7 +44,8 @@ func instanceEnvKey(host string) string {
 // paperlessCredentials resolves credentials for an instance: the ones stored
 // in settings win, then per-host env vars
 // (PAPERLESS_<HOST_WITH_UNDERSCORES>_USERNAME/PASSWORD), then the generic
-// PAPERLESS_USERNAME/PASSWORD pair.
+// PAPERLESS_USERNAME/PASSWORD pair, which is used only for the host that
+// PAPERLESS_HOST names.
 func paperlessCredentials(host string) (string, string) {
 	for _, instance := range CurrentSettings().PaperlessInstances {
 		if instance.Host == host && instance.Username != "" && instance.Password != "" {
@@ -54,7 +55,7 @@ func paperlessCredentials(host string) (string, string) {
 	key := instanceEnvKey(host)
 	username := os.Getenv(fmt.Sprintf("PAPERLESS_%s_USERNAME", key))
 	password := os.Getenv(fmt.Sprintf("PAPERLESS_%s_PASSWORD", key))
-	if username == "" || password == "" {
+	if (username == "" || password == "") && envHostMatches("PAPERLESS_HOST", host) {
 		username = os.Getenv("PAPERLESS_USERNAME")
 		password = os.Getenv("PAPERLESS_PASSWORD")
 	}

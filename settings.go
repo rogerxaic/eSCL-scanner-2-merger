@@ -242,7 +242,7 @@ func CurrentSettingsRedacted() RedactedSettings {
 		Odoo: RedactedOdoo{
 			URL:             current.Odoo.URL,
 			Database:        current.Odoo.Database,
-			HasAPIKey:       odooAPIKey() != "",
+			HasAPIKey:       odooAPIKey(current.Odoo) != "",
 			Confidentiality: current.Odoo.Confidentiality,
 			Companies:       current.Odoo.Companies,
 		},
@@ -315,10 +315,11 @@ func UpdateSettings(retentionDays *int, emailRecipients *[]string, paperlessInst
 		appSettings.PaperlessInstances = mergeInstanceSecrets(*paperlessInstances)
 	}
 	if odoo != nil {
-		// A blank key keeps the stored one, like the paperless secrets. The
-		// key is cleared by removing the URL.
+		// A blank key keeps the stored one, like the paperless secrets, but
+		// only for the same host: a key is never carried to another server.
 		incoming := *odoo
-		if incoming.APIKey == "" && strings.TrimSpace(incoming.URL) != "" {
+		if incoming.APIKey == "" && strings.TrimSpace(incoming.URL) != "" &&
+			strings.EqualFold(normalizeHost(incoming.URL), appSettings.Odoo.URL) {
 			incoming.APIKey = appSettings.Odoo.APIKey
 		}
 		appSettings.Odoo = incoming

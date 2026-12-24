@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -58,6 +59,7 @@ func main() {
 	LoadSettings()
 	SetupEmail()
 	SetupPaperless()
+	warnUnboundEnvKeys()
 	LoadScanResults()
 
 	// Set up cron job
@@ -133,11 +135,15 @@ func setupRoutes(r *gin.Engine, cfg *Config, pdfManager *PDFManager) {
 	})
 }
 
-// isSafeSession rejects names that could escape the data directory.
+// sessionName matches the names of session directories: letters, digits, "-"
+// and "_". This covers the UUIDs the service makes and keeps out ".", "..",
+// paths, and the files the service stores next to the sessions.
+var sessionName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
+
+// isSafeSession accepts only a name that stays one level below the data
+// directory and is not used by the service itself.
 func isSafeSession(session string) bool {
-	return session != "" &&
-		!strings.ContainsAny(session, "/\\") &&
-		!strings.Contains(session, "..")
+	return sessionName.MatchString(session) && !strings.EqualFold(session, "thumbnails")
 }
 
 func snapshotScanResults() []ScanResult {
@@ -632,7 +638,7 @@ func handleScannedFile(cfg *Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		session := c.Param("session")
 		file := c.Param("file")
-		if !isSafeSession(session) || !isSafeSession(file) {
+		if !isSafeSession(session) || file != "scanned.pdf" {
 			c.AbortWithStatus(http.StatusBadRequest)
 			return
 		}
