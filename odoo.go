@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -22,13 +23,35 @@ const odooUserAgent = "escl-scanner-2-merger/1.0"
 
 var odooHTTP = &http.Client{Timeout: 3 * time.Minute}
 
-// odooAPIKey resolves the API key: the one stored in settings wins, then the
-// ODOO_API_KEY environment variable.
-func odooAPIKey() string {
-	if key := CurrentSettings().Odoo.APIKey; key != "" {
-		return key
+// odooAPIKey resolves the API key for cfg: the one stored in settings wins,
+// then the ODOO_API_KEY environment variable. The variable is used only for
+// the host that ODOO_API_KEY_HOST names, so that a settings change cannot send
+// it to another server.
+func odooAPIKey(cfg OdooConfig) string {
+	if cfg.APIKey != "" {
+		return cfg.APIKey
+	}
+	if !envHostMatches("ODOO_API_KEY_HOST", cfg.URL) {
+		return ""
 	}
 	return os.Getenv("ODOO_API_KEY")
+}
+
+// envHostMatches reports whether the variable names exactly this host.
+func envHostMatches(name, host string) bool {
+	allowed := normalizeHost(os.Getenv(name))
+	return allowed != "" && strings.EqualFold(allowed, host)
+}
+
+// warnUnboundEnvKeys tells the operator at startup that a credential from the
+// environment has no host and is therefore not used.
+func warnUnboundEnvKeys() {
+	if os.Getenv("ODOO_API_KEY") != "" && os.Getenv("ODOO_API_KEY_HOST") == "" {
+		log.Print("warning: ODOO_API_KEY is ignored until ODOO_API_KEY_HOST names the Odoo host")
+	}
+	if os.Getenv("PAPERLESS_USERNAME") != "" && os.Getenv("PAPERLESS_HOST") == "" {
+		log.Print("warning: PAPERLESS_USERNAME/PASSWORD are ignored until PAPERLESS_HOST names the paperless host")
+	}
 }
 
 // odooCall posts one JSON-2 request and decodes the JSON answer into out.
@@ -37,9 +60,9 @@ func odooCall(model, method string, body map[string]any, out any) error {
 	if cfg.URL == "" {
 		return fmt.Errorf("odoo: no URL configured")
 	}
-	key := odooAPIKey()
+	key := odooAPIKey(cfg)
 	if key == "" {
-		return fmt.Errorf("odoo: no API key configured (set it in the settings view or ODOO_API_KEY)")
+		return fmt.Errorf("odoo: no API key for %s (set it in the settings view, or set ODOO_API_KEY and ODOO_API_KEY_HOST)", cfg.URL)
 	}
 	payload, err := json.Marshal(body)
 	if err != nil {

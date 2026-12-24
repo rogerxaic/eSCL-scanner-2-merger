@@ -108,12 +108,16 @@ Open the **⚙️** button in the UI:
 | `EMAIL_FROM` | Sender, e.g. `Scanner <scan@example.com>`. The domain must be verified in Resend |
 | `PAPERLESS_<HOST>_TOKEN` | Fallback API token for a paperless instance, when not set in the UI. `<HOST>` is the hostname uppercased with dots as underscores, e.g. `PAPERLESS_PAPERS_EXAMPLE_COM_TOKEN` |
 | `PAPERLESS_<HOST>_USERNAME` / `_PASSWORD` | Fallback basic-auth credentials, same naming |
-| `PAPERLESS_USERNAME` / `PAPERLESS_PASSWORD` | Generic fallback credentials for all instances |
+| `PAPERLESS_USERNAME` / `PAPERLESS_PASSWORD` | Generic fallback credentials, used only for the instance that `PAPERLESS_HOST` names |
+| `PAPERLESS_HOST` | Hostname that may get `PAPERLESS_USERNAME` / `PAPERLESS_PASSWORD` |
 | `ODOO_API_KEY` | Fallback Odoo API key, when not set in the UI |
+| `ODOO_API_KEY_HOST` | Odoo hostname that may get `ODOO_API_KEY`. Without it, the variable is ignored |
 | `GIN_MODE` | Set to `release` outside development |
 
 Credentials entered in the settings UI take precedence over environment
 variables. The API never returns stored secrets — only whether one is set.
+A stored Odoo key belongs to its Odoo host: if you change the host, enter the
+key again.
 
 ## Scanning double-sided documents
 
