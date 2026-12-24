@@ -228,6 +228,8 @@ type RedactedSettings struct {
 	EmailRecipients    []string           `json:"emailRecipients"`
 	PaperlessInstances []RedactedInstance `json:"paperlessInstances"`
 	Odoo               RedactedOdoo       `json:"odoo"`
+	// LoginEnabled lets the UI warn when AUTH_PASSWORD is not set.
+	LoginEnabled bool `json:"loginEnabled"`
 }
 
 // CurrentSettingsRedacted is what the API hands out: never the stored password
@@ -236,6 +238,7 @@ type RedactedSettings struct {
 func CurrentSettingsRedacted() RedactedSettings {
 	current := CurrentSettings()
 	out := RedactedSettings{
+		LoginEnabled:       authPassword() != "",
 		RetentionDays:      current.RetentionDays,
 		EmailRecipients:    current.EmailRecipients,
 		PaperlessInstances: []RedactedInstance{},

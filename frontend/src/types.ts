@@ -52,6 +52,7 @@ export interface Settings {
     emailRecipients: string[];
     paperlessInstances: PaperlessInstance[];
     odoo: OdooConfig;
+    loginEnabled?: boolean;
 }
 
 export interface BroadcastData {
