@@ -80,6 +80,20 @@ services:
 Open `http://<docker-host>:8080`, put a document in the feeder or on the
 glass, and press **Scan**.
 
+### Set a login
+
+Set `AUTH_PASSWORD` (and, if you want, `AUTH_USERNAME`, default `scanner`).
+The browser then asks for the login once, and the service remembers it for 30
+days. Without `AUTH_PASSWORD` the service has **no login** and warns about it in
+the log and in the UI.
+
+Before you set it on an existing install, check every other client of the API
+(scripts, home automation): each one must send the login as HTTP Basic auth,
+or it gets `401`. Only `/api/ping` and the static icons stay open.
+
+The login travels in clear text over plain HTTP, so publish the service through
+an HTTPS reverse proxy.
+
 ### 3. Configure (optional)
 
 Open the **⚙️** button in the UI:
@@ -104,6 +118,8 @@ Open the **⚙️** button in the UI:
 
 | Variable | Purpose |
 | --- | --- |
+| `AUTH_PASSWORD` | Password of the login. Without it there is no login |
+| `AUTH_USERNAME` | User name of the login, default `scanner` |
 | `RESEND_API_KEY` | [Resend](https://resend.com) API key. Email is disabled without it |
 | `EMAIL_FROM` | Sender, e.g. `Scanner <scan@example.com>`. The domain must be verified in Resend |
 | `PAPERLESS_<HOST>_TOKEN` | Fallback API token for a paperless instance, when not set in the UI. `<HOST>` is the hostname uppercased with dots as underscores, e.g. `PAPERLESS_PAPERS_EXAMPLE_COM_TOKEN` |
@@ -121,7 +137,8 @@ variables. The API never returns stored secrets — only whether one is set.
 2. Flip the whole stack, press **Scan** again.
 3. Select the two results (badges 1 and 2 show the order: rectos first).
 4. Press **Combine duplex** — the pages are interleaved (fronts in order,
-   backs in reverse) into a single PDF.
+   backs in reverse) into a single PDF. Both scans must have the same number of
+   pages. They stay in the list until you delete them.
 
 **Split PDF** does the opposite: bursts a multi-page scan into one result
 per page, e.g. to drop a blank page or send pages to different places.

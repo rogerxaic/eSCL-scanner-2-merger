@@ -237,6 +237,13 @@ const ScanResults: React.FC<ScanResultsProps> = ({ results, apiBaseUrl }) => {
                 </button>
             </div>
 
+            {settings && !settings.loginEnabled && (
+                <div className="error-banner">
+                    This scanner has no login: everyone who can reach it can
+                    read your documents. Set AUTH_PASSWORD on the server.
+                </div>
+            )}
+
             {errorMessage && (
                 <div className="error-banner">
                     {errorMessage}

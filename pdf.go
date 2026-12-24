@@ -44,10 +44,6 @@ func (pm *PDFManager) Merge(path1, path2 string) (outputPath string, session str
 		return "", "", fmt.Errorf("failed to merge PDFs: %v", err)
 	}
 
-	// Clean up original files
-	os.Remove(path1)
-	os.Remove(path2)
-
 	return outputPath, session, nil
 }
 

@@ -36,11 +36,8 @@ var (
 		Scanning: false,
 	}
 
-	upgrader = websocket.Upgrader{
-		CheckOrigin: func(r *http.Request) bool {
-			return true // Be careful with this in production
-		},
-	}
+	// The default origin check accepts only pages of this service.
+	upgrader   = websocket.Upgrader{}
 	clients    = make(map[*websocket.Conn]bool)
 	clientsMux sync.Mutex
 )
@@ -55,6 +52,7 @@ func main() {
 	// Initialize the PDFManager
 	pdfManager = NewPDFManager(globalConfig.DataDir)
 
+	SetupAuth()
 	LoadSettings()
 	SetupEmail()
 	SetupPaperless()
@@ -85,19 +83,7 @@ func main() {
 }
 
 func setupRoutes(r *gin.Engine, cfg *Config, pdfManager *PDFManager) {
-	// Add CORS middleware
-	r.Use(func(c *gin.Context) {
-		c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
-		c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
-		c.Writer.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-
-		if c.Request.Method == "OPTIONS" {
-			c.AbortWithStatus(204)
-			return
-		}
-
-		c.Next()
-	})
+	r.Use(requireLogin, requireSameOrigin)
 
 	api := r.Group("/api")
 	{
@@ -307,6 +293,19 @@ func handleMerge(cfg *Config, pdfManager *PDFManager) gin.HandlerFunc {
 		pdf1 := filepath.Join(cfg.DataDir, body.Sessions[0], "scanned.pdf")
 		pdf2 := filepath.Join(cfg.DataDir, body.Sessions[1], "scanned.pdf")
 
+		// Unequal counts mean a page was lost or fed twice: the pairs would be
+		// wrong.
+		fronts, backs := countPages(pdf1), countPages(pdf2)
+		if fronts == 0 || backs == 0 {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Cannot count the pages of the selected scans"})
+			return
+		}
+		if fronts != backs {
+			c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf(
+				"The page counts differ (%d and %d), so nothing was combined. Scan the incomplete side again.", fronts, backs)})
+			return
+		}
+
 		pdfPath, session, err := pdfManager.Merge(pdf1, pdf2)
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -317,12 +316,7 @@ func handleMerge(cfg *Config, pdfManager *PDFManager) gin.HandlerFunc {
 			log.Printf("Error generating thumbnail: %v", err)
 		}
 
-		// Remove the source thumbnails; the PDFs were already consumed by Merge.
-		for _, merged := range body.Sessions {
-			os.Remove(filepath.Join(cfg.DataDir, "thumbnails", merged+".jpg"))
-		}
-
-		removeScanResults(body.Sessions)
+		// The sources stay in the list, so a wrong order can be combined again.
 		addScanResults(newScanResult(session))
 		c.JSON(http.StatusOK, gin.H{"message": "PDFs merged successfully", "session": session})
 	}
