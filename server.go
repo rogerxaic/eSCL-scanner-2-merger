@@ -27,7 +27,9 @@ var (
 	// stateMux guards currentScanRequest, scanResults and scannerStatus,
 	// which are mutated from HTTP handlers, the cron job and read by
 	// the broadcast goroutines.
-	stateMux           sync.Mutex
+	stateMux sync.Mutex
+	// scanMux is held for the whole of one scan.
+	scanMux            sync.Mutex
 	currentScanRequest = ScanRequest{
 		PaperlessInstances: []string{},
 	}
@@ -532,6 +534,13 @@ func handleScan(cfg *Config) gin.HandlerFunc {
 			return
 		}
 
+		if !scanMux.TryLock() {
+			c.JSON(http.StatusConflict, gin.H{"error": "A scan is already running"})
+			return
+		}
+		unlock := sync.OnceFunc(scanMux.Unlock)
+		defer unlock()
+
 		status, err := cfg.Airscan.ScannerStatus()
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -576,6 +585,7 @@ func handleScan(cfg *Config) gin.HandlerFunc {
 		setScanning(true)
 		err = Scan(cfg, settings, session, "scanned")
 		setScanning(false)
+		unlock() // the sends below must not block the next scan
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
@@ -760,11 +770,15 @@ func handleWebSocket(c *gin.Context) {
 	}
 }
 
+// writeTimeout is how long a websocket client has to take one message.
+const writeTimeout = 5 * time.Second
+
 func broadcast(data BroadcastData) {
 	clientsMux.Lock()
 	defer clientsMux.Unlock()
 
 	for client := range clients {
+		client.SetWriteDeadline(time.Now().Add(writeTimeout))
 		if err := client.WriteJSON(data); err != nil {
 			log.Printf("Failed to send to client: %v", err)
 			client.Close()
